@@ -1,5 +1,58 @@
 stages:
+  - refresh
   - deploy
+
+refresh-versions:
+  stage: refresh
+  image: python:3.12-alpine
+  resource_group: rdd-version-cache
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CACHE_TASK == "versions"'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CACHE_TASK == "versions"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes:
+        - scripts/update_versions_cache.py
+        - .gitlab-ci.yml
+  before_script:
+    - apk add --no-cache git curl
+  script:
+    - |
+      mkdir -p api/versions/.tmp
+      fetch_optional() {
+        url="$1"
+        output="$2"
+        shift 2
+        if curl -fsS --retry 3 --retry-delay 2 "$url" "$@" -o "$output.tmp"; then
+          mv "$output.tmp" "$output"
+        else
+          rm -f "$output.tmp"
+          echo "Failed to refresh $url; keeping existing cache"
+        fi
+      }
+      fetch_optional "https://weao.xyz/api/versions/current" "api/versions/current.json" -H "User-Agent: WEAO-3PService"
+      fetch_optional "https://weao.xyz/api/versions/future" "api/versions/future.json" -H "User-Agent: WEAO-3PService"
+      fetch_optional "https://weao.xyz/api/versions/past" "api/versions/past.json" -H "User-Agent: WEAO-3PService"
+      fetch_optional "https://weao.xyz/api/versions/android" "api/versions/android.json" -H "User-Agent: WEAO-3PService"
+      for bin in WindowsPlayer WindowsStudio64 MacPlayer MacStudio; do
+        fetch_optional "https://clientsettingscdn.roblox.com/v2/client-version/$bin" "api/versions/.tmp/$bin.json"
+      done
+    - python scripts/update_versions_cache.py
+    - rm -rf api/versions/.tmp
+    - |
+      git add -- api/versions
+      if git diff --cached --quiet; then
+        echo "RDD versions are current"
+        exit 0
+      fi
+      git config user.name "GitLab CI"
+      git config user.email "gitlab-ci@users.noreply.gitlab.com"
+      git commit -m "chore: refresh RDD versions [skip ci]"
+      git remote set-url origin "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+      git push origin "HEAD:${CI_DEFAULT_BRANCH}"
+  artifacts:
+    paths:
+      - api/versions/
+    expire_in: 1 day
 
 deploy-pages:
   stage: deploy
