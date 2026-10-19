@@ -7,12 +7,8 @@ refresh-versions:
   image: python:3.12-alpine
   resource_group: rdd-version-cache
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CACHE_TASK == "versions"'
-    - if: '$CI_PIPELINE_SOURCE == "web" && $CACHE_TASK == "versions"'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-      changes:
-        - scripts/update_versions_cache.py
-        - .gitlab-ci.yml
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CACHE_TASK == "versions" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CACHE_TASK == "versions" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   before_script:
     - apk add --no-cache git curl
   script:
@@ -42,15 +38,21 @@ refresh-versions:
       git add -- api/versions
       if git diff --cached --quiet; then
         echo "RDD versions are current"
-        exit 0
+      else
+        git config user.name "GitLab CI"
+        git config user.email "gitlab-ci@users.noreply.gitlab.com"
+        git commit -m "chore: refresh RDD versions [skip ci]"
+        git remote set-url origin "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+        git push origin "HEAD:${CI_DEFAULT_BRANCH}"
       fi
-      git config user.name "GitLab CI"
-      git config user.email "gitlab-ci@users.noreply.gitlab.com"
-      git commit -m "chore: refresh RDD versions [skip ci]"
-      git remote set-url origin "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
-      git push origin "HEAD:${CI_DEFAULT_BRANCH}"
+    - mkdir -p public/api
+    - cp -R src/. public/
+    - cp -R api/. public/api/
+    - test -s public/index.html
+  pages: true
   artifacts:
     paths:
+      - public/
       - api/versions/
     expire_in: 1 day
 
@@ -64,4 +66,5 @@ deploy-pages:
     - test -s public/index.html
   pages: true
   rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "web" && $CACHE_TASK == "deploy"'
