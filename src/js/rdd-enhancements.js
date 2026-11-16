@@ -10,6 +10,7 @@
   const RETRIES = 2;
 
   const types = {
+    AndroidPlayer: { source: "AndroidPlayer", platform: "Android", kind: "android" },
     WindowsPlayer: { source: "WindowsPlayer", platform: "Windows", kind: "player", blob: "/", versionFile: "/version" },
     WindowsStudio64: { source: "WindowsStudio64", platform: "Windows", kind: "studio", blob: "/", versionFile: "/versionQTStudio" },
     MacPlayer: { source: "MacPlayer", platform: "Mac", kind: "player", blob: "/mac/", versionFile: "/mac/version", archive: "RobloxPlayer.zip" },
@@ -109,6 +110,8 @@
       qa("option", binary).forEach(o => { if (labels[o.value]) o.textContent = labels[o.value]; });
     }
 
+    if (!qa('option[value="AndroidPlayer"]', binary).length) binary.add(new Option("Android Player ��� APK", "AndroidPlayer"));
+
     const grid = q(".field-grid", form);
     const versionField = form.version.closest(".field");
     const modeField = field("Version", '<select id="rddVersionMode"><option value="latest">Latest</option><option value="previous">Previous</option><option value="future">Future</option><option value="history">Observed history</option><option value="custom">Custom hash</option></select><div id="rddVersionHint" class="rdd-help">Loading version cache...</div>');
@@ -140,6 +143,15 @@
     const inspector = document.createElement("div"); inspector.id = "rddManifest"; inspector.className = "rdd-manifest"; inspector.hidden = true;
     inspector.innerHTML = '<div id="rddManifestMeta" class="rdd-help"></div><div class="rdd-row"><button type="button" class="btn-ghost rdd-small" id="rddAll">Select all</button><button type="button" class="btn-ghost rdd-small" id="rddNone">Select none</button><span class="rdd-help">Checkboxes are used by Custom selection.</span></div><div id="rddPackages" class="rdd-packages"></div>';
     presets.after(inspector);
+    const android = document.createElement("div"); android.id = "rddAndroid"; android.className = "rdd-manifest"; android.hidden = true;
+    android.innerHTML = '<div id="rddAndroidMeta" class="rdd-help"></div><div class="field" style="margin:12px 0"><label for="rddAbi">Device architecture</label><select id="rddAbi"><option value="arm64-v8a">ARM64 (most Android phones)</option><option value="armeabi-v7a">ARM 32-bit</option><option value="x86-64">x86-64 (emulators)</option></select></div><div id="rddAndroidFiles" class="rdd-packages"></div><div id="rddAndroidNotice" class="rdd-help" style="margin-top:12px"></div>';
+    inspector.after(android);
+    const local = document.createElement("div"); local.className = "field"; local.style.marginTop = "12px";
+    local.innerHTML = '<label for="rddLocalApk">Inspect a local APK (optional)</label><input id="rddLocalApk" type="file" accept=".apk,application/vnd.android.package-archive"><div class="rdd-help" id="rddLocalInfo">Read the APK locally to view its archive metadata and extract AndroidManifest.xml.</div><button id="rddLocalManifest" type="button" class="btn-ghost rdd-small" hidden>Save AndroidManifest.xml</button>';
+    android.append(local);
+    $("rddLocalApk").onchange = inspectLocalApk;
+    $("rddAbi").onchange = () => { if (androidRelease) renderAndroid(androidRelease); };
+    inspect.id = "rddInspect";
 
     const shell = q(".progress-shell");
     if (shell) {
@@ -156,11 +168,12 @@
     }
 
     $("rddVersionMode").onchange = () => { syncMode(); updateSummary(); };
-    binary.onchange = () => { fillVersionInfo(); updateSummary(); };
+    binary.onchange = () => { syncMode(); updateSummary(); };
+    $("rddHistoryVersion").onchange = updateSummary;
     form.channel.oninput = updateSummary; form.version.oninput = updateSummary;
     $("rddPackagePreset").onchange = updateSummary; $("rddWorkers").oninput = updateSummary; $("rddVerify").onchange = updateSummary;
     form.compressZip.onchange = updateSummary; form.compressionLevel.oninput = updateSummary;
-    form.version.onblur = () => { const v = normalizeVersion(form.version.value); if (v) form.version.value = v; updateSummary(); };
+    form.version.onblur = () => { if (form.binaryType.value !== "AndroidPlayer") { const v = normalizeVersion(form.version.value); if (v) form.version.value = v; } updateSummary(); };
     $("rddAll").onclick = () => qa('#rddPackages input[type="checkbox"]').forEach(x => x.checked = true);
     $("rddNone").onclick = () => qa('#rddPackages input[type="checkbox"]').forEach(x => x.checked = false);
     $("rddCancel").onclick = cancel;
@@ -180,7 +193,7 @@
       type,
       channel: channelName(p.get("channel") || form.channel.value || form.channel.placeholder),
       mode: p.get("versionMode") || (p.get("version") ? "custom" : $("rddVersionMode").value),
-      version: normalizeVersion(p.get("version") || ""),
+      version: type === "AndroidPlayer" ? (p.get("version") || (p.has("binaryType") ? "" : $("rddVersionMode").value === "custom" ? form.version.value : $("rddVersionMode").value === "history" ? $("rddHistoryVersion").value : "")).trim() : normalizeVersion(p.get("version") || ""),
       blob: p.get("blobDir") || (types[type] && types[type].blob),
       preset: p.get("packagePreset") || $("rddPackagePreset").value,
       packages: (p.get("packages") || "").split(",").filter(Boolean),
@@ -194,7 +207,9 @@
   function permalink() {
     const p = new URLSearchParams(), type = form.binaryType.value, mode = $("rddVersionMode").value;
     p.set("channel", channelName(form.channel.value || form.channel.placeholder)); p.set("binaryType", type); p.set("versionMode", mode);
-    let v = mode === "custom" ? normalizeVersion(form.version.value) : mode === "history" ? normalizeVersion($("rddHistoryVersion").value) : "";
+    let v = mode === "custom" ? form.version.value : mode === "history" ? $("rddHistoryVersion").value : "";
+    if (type === "AndroidPlayer") { if (v.trim()) p.set("version",v.trim()); return `${basePath()}?${p.toString()}`; }
+    v = normalizeVersion(v);
     if (v) p.set("version", v);
     p.set("packagePreset", $("rddPackagePreset").value); p.set("parallelism", clamp($("rddWorkers").value,1,MAX_WORKERS)); p.set("verifyPackages", String($("rddVerify").checked));
     if (form.compressZip.checked) { p.set("compressZip","true"); p.set("compressionLevel",form.compressionLevel.value); }
@@ -225,6 +240,97 @@
     if (mode === "latest") return c.current && c.current[info.source] && c.current[info.source].version;
     const section = c[mode]; return section && section[info.source] && section[info.source].version;
   }
+  let androidCatalog, androidRelease;
+
+  async function loadAndroid() {
+    if (androidCatalog) return androidCatalog;
+    let last;
+    for (const url of ["versions/android-releases.json", "api/versions/android-releases.json"]) {
+      try {
+        const r = await fetch(url, {cache:"no-store"});
+        if (!r.ok) throw new Error(`Android catalog HTTP ${r.status}`);
+        const data = await r.json();
+        if (data.schema !== 1 || !Array.isArray(data.releases) || !data.releases.length) throw new Error("Invalid Android release catalog");
+        androidCatalog = data.releases; return androidCatalog;
+      } catch (e) { last = e; }
+    }
+    throw last;
+  }
+
+  async function resolveAndroid(cfg) {
+    const rows = await loadAndroid();
+    const value = String(cfg.version || "").trim();
+    if (value) {
+      const match = rows.find(r => r.version === value || String(r.versionCode) === value);
+      if (!match) throw new Error("Android version not in the available release archive.");
+      return match;
+    }
+    if (cfg.mode === "latest") return rows[0];
+    if (cfg.mode === "previous") {
+      const prev = rows.find(r => r.version !== rows[0].version);
+      if (prev) return prev;
+    }
+    throw new Error("Select a released Android version first.");
+  }
+
+  function renderAndroid(release) {
+    androidRelease = release;
+    const box = $("rddAndroid"), list = $("rddAndroidFiles"), abi = $("rddAbi").value;
+    const manifest = release.manifest || {}, assets = release.assets || [];
+    $("rddManifest").hidden = true; box.hidden = false; list.replaceChildren();
+    $("rddAndroidMeta").textContent = `Roblox Android ${release.version} ��� version code ${release.versionCode} ��� ${manifest.package || "com.roblox.client"}` +
+      (manifest.minSdk ? ` ��� min SDK ${manifest.minSdk}` : "") + (manifest.targetSdk ? ` ��� target SDK ${manifest.targetSdk}` : "") +
+      (release.publishedAt ? ` ��� ${new Date(release.publishedAt).toLocaleDateString()}` : "");
+    function linkRow(name, detail, href, hash) {
+      const row = document.createElement("div"); row.className = "rdd-package rdd-apk-row";
+      const a = document.createElement("a"); a.textContent = name; a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.className = "btn-ghost";
+      const span = document.createElement("span"); span.textContent = detail; if (hash) span.title = "SHA-256: " + hash;
+      row.append(a, span);
+      if (hash) { const b = document.createElement("button"); b.type = "button"; b.className = "btn-ghost rdd-small"; b.textContent = "Copy SHA-256"; b.onclick = async () => {try{await navigator.clipboard.writeText(hash);toast("SHA-256 copied.");}catch(_){toast("Clipboard unavailable.");}}; row.append(b); }
+      list.append(row);
+    }
+    const base = assets.find(a => a.kind === "base"), split = assets.find(a => a.kind === "split" && a.abi === abi);
+    if (base) linkRow("Download base APK", fmt(base.size), base.url, base.sha256);
+    if (split) linkRow("Download " + abi + " split APK", fmt(split.size), split.url, split.sha256);
+    const ma = assets.find(a => a.kind === "manifest");
+    if (ma) linkRow("Release manifest (JSON)", fmt(ma.size), ma.url, ma.sha256);
+    linkRow("View archived release", "Third-party archive", release.url);
+    linkRow("Google Play", "Official latest release", "https://play.google.com/store/apps/details?id=com.roblox.client");
+    $("rddAndroidNotice").textContent = split ? "Download the base APK AND the matching architecture split. Install them together using a split-APK installer. These are third-party archived builds; verify the publisher signature before installing. Android may require uninstalling a newer version (which removes local app data)." : "No matching architecture split is listed. Check the archived release before installing. APK metadata is not the original source code.";
+  }
+
+  async function inspectLocalApk() {
+    const input = $("rddLocalApk"), info = $("rddLocalInfo"), button = $("rddLocalManifest");
+    button.hidden = true; button.onclick = null;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > 250 * 1024 * 1024) { info.textContent = "APK exceeds the 250 MB local inspection limit."; return; }
+    info.textContent = "Reading APK locally...";
+    try {
+      const zip = await JSZip.loadAsync(file);
+      const entries = Object.values(zip.files).filter(e => !e.dir);
+      const manifest = zip.file("AndroidManifest.xml");
+      if (!manifest) throw new Error("AndroidManifest.xml not found.");
+      const raw = await manifest.async("uint8array");
+      if (input.files?.[0] !== file) return;
+      info.textContent = `${entries.length} archive files ��� Manifest: ${fmt(raw.byteLength)} ��� Binary Android XML (AXML)`;
+      button.hidden = false;
+      button.onclick = () => {
+        const url = URL.createObjectURL(new Blob([raw], {type:"application/octet-stream"}));
+        const a = document.createElement("a"); a.href=url; a.download="AndroidManifest.xml"; a.click();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+      };
+    } catch(e) { if(input.files?.[0]===file) info.textContent = e.message; }
+  }
+
+  async function showAndroid(cfg) {
+    showStatus("running","Resolving"); progress(5,"Loading Android release metadata...");
+    const release = await resolveAndroid(cfg);
+    renderAndroid(release);
+    showStatus("done","APK links ready"); progress(100,"Choose APK files below");
+    log(`[+] Android ${release.version} (version code ${release.versionCode}) ��� APK links ready`);
+  }
+
   async function resolveVersion(cfg) {
     if (cfg.version) return cfg.version;
     if (cfg.mode === "custom" || cfg.mode === "history") throw new Error("A version hash is required for this mode.");
@@ -240,6 +346,16 @@
   async function fillVersionInfo() {
     try {
       const c = await loadCache(), type = form.binaryType.value, mode = $("rddVersionMode").value, hint = $("rddVersionHint");
+      if (type === "AndroidPlayer") {
+        const rows = await loadAndroid();
+        if (form.binaryType.value !== type) return;
+        const prev = rows.find(r => r.version !== rows[0].version);
+        hint.textContent = mode === "latest" ? `Latest archived APK: ${rows[0].version}` : mode === "previous" ? `Previous: ${prev?.version || "Unavailable"}` : mode === "custom" ? "Enter a version name or numeric version code" : "Choose an archived Android version";
+        const h = $("rddHistoryVersion"), old = h.value; h.replaceChildren();
+        rows.forEach(r => h.add(new Option(`${r.version} (${r.versionCode})`, String(r.versionCode))));
+        if (old && qa("option",h).some(o=>o.value===old)) h.value=old;
+        updateSummary(); return;
+      }
       const current = cachedVersion(c,"latest",type), prev = cachedVersion(c,"previous",type), future = cachedVersion(c,"future",type);
       hint.textContent = mode === "latest" ? (current ? `Latest: ${current}` : "Resolved at download time") : mode === "previous" ? (prev ? `Previous: ${prev}` : "No previous cached") : mode === "future" ? (future ? `Future: ${future}` : "No future cached") : mode === "custom" ? "Paste a hash, ClientSettings JSON, or deployment URL" : "Choose an observed version below";
       const h = $("rddHistoryVersion"), arr = (c.history && c.history[types[type].source]) || [], old = h.value; h.innerHTML = "";
@@ -247,7 +363,26 @@
       if (old && qa("option",h).some(o=>o.value===old)) h.value=old;
     } catch (e) { $("rddVersionHint").textContent = `Version cache unavailable: ${e.message}`; }
   }
-  function syncMode() { const m=$("rddVersionMode").value; $("rddCustomVersion").hidden=m!=="custom"; $("rddHistoryField").hidden=m!=="history"; fillVersionInfo(); }
+  function syncMode() {
+    const android = form.binaryType.value === "AndroidPlayer", mode = $("rddVersionMode");
+    const future = q('option[value="future"]', mode);
+    future.disabled = android; future.hidden = android;
+    if (android && mode.value === "future") mode.value = "latest";
+    const custom = q('option[value="custom"]', mode); custom.textContent = android ? "Specific version" : "Custom hash";
+    const field = $("rddCustomVersion");
+    q("label", field).textContent = android ? "Version name / code" : "Custom version hash";
+    form.version.placeholder = android ? "2.747.1486 or 21686" : "version-xxxxxxxxxxxxxxxx";
+    form.channel.closest(".field").hidden = android;
+    form.compressionLevel.closest(".field").hidden = android;
+    q(".rdd-extra-grid", form).hidden = android;
+    q(".toggle-grid", form).hidden = android;
+    $("rddManifest").hidden = true; $("rddAndroid").hidden = true; androidRelease = null;
+    $("rddInspect").textContent = android ? "Inspect APK manifest" : "Inspect manifest";
+    $("downloadButton").textContent = android ? "Find APK downloads" : "Download deployment";
+    const m = mode.value;
+    field.hidden = m !== "custom"; $("rddHistoryField").hidden = m !== "history";
+    fillVersionInfo();
+  }
   function updateSummary() {
     const b=$("summaryBinary"),c=$("summaryChannel"),v=$("summaryVersion"),per=$("permalinkPreview");
     if(b)b.textContent=form.binaryType.options[form.binaryType.selectedIndex].text;if(c)c.textContent=channelName(form.channel.value||form.channel.placeholder);
@@ -270,7 +405,8 @@
   }
 
   async function inspectManifest(){
-    const cfg=queryConfig();showStatus("running","Inspecting");progress(3,"Resolving version...");
+    const cfg=queryConfig(); cfg.type=form.binaryType.value; if(form.binaryType.value==="AndroidPlayer"){cfg.type="AndroidPlayer";cfg.mode=$("rddVersionMode").value;cfg.version=cfg.mode==="custom"?form.version.value.trim():cfg.mode==="history"?$("rddHistoryVersion").value:"";} showStatus("running","Inspecting");progress(3,"Resolving version...");
+    if (cfg.type === "AndroidPlayer") { try { await showAndroid(cfg); } catch(e) { log(e.message); showStatus("error","Failed"); progress(0,e.message); } return; }
     try{const ver=await resolveVersion(cfg),info=types[cfg.type];if(info.archive){inspectorRecords=[{name:info.archive,compressed:0,expanded:0}];renderInspector(ver,cfg.type);showStatus("done","Inspected");progress(100,"Mac archive ready");return;}
       const m=await fetchManifest(cfg,ver);inspectorRecords=m.records.filter(x=>x.name.endsWith(".zip"));renderInspector(ver,cfg.type);showStatus("done","Inspected");progress(100,"Manifest loaded");}
     catch(e){log(`[!] Inspector: ${e.message}`);showStatus("error","Failed");progress(0,e.message);}
@@ -292,7 +428,7 @@
 
   function saveFile(name,data,cfg,ver){const blob=new Blob([data],{type:"application/zip"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.style.display="none";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},30000);recordRecent({binaryType:cfg.type,channel:cfg.channel,version:ver,fileName:name,time:new Date().toISOString()});}
   async function download(){
-    cancelled=false;const cfg=queryConfig(),info=types[cfg.type];if(!info)throw new Error("Unsupported binary type");cfg.blob=String(cfg.blob||info.blob);if(!cfg.blob.startsWith("/"))cfg.blob="/"+cfg.blob;if(!cfg.blob.endsWith("/"))cfg.blob+="/";
+    cancelled=false;const cfg=queryConfig(),info=types[cfg.type];if(!info)throw new Error("Unsupported binary type");if(cfg.type==="AndroidPlayer"){await showAndroid(cfg);return;}cfg.blob=String(cfg.blob||info.blob);if(!cfg.blob.startsWith("/"))cfg.blob="/"+cfg.blob;if(!cfg.blob.endsWith("/"))cfg.blob+="/";
     showStatus("running","Resolving");progress(1,"Resolving deployment version...");const ver=await resolveVersion(cfg);log(`[+] ${cfg.type} @ ${cfg.channel} ${ver}`);const base=channelBase(cfg.channel),prefix=`${base}${cfg.blob}${ver}-`;
     if(info.archive){showStatus("running","Downloading");const data=await xhr(prefix+info.archive,(l,t)=>progress(t?l/t*98:45,`Downloading ${info.archive} — ${fmt(l)}${t?` / ${fmt(t)}`:""}`));if(cancelled)return;progress(100,"Download ready");showStatus("done","Completed");saveFile(`${cfg.channel}-${cfg.type}-${ver}.zip`,data,cfg,ver);toast("Download ready.");return;}
     progress(4,"Fetching package manifest...");const man=await fetchManifest(cfg,ver),records=selectedRecords(man.records,cfg);if(!records.length)throw new Error("No ZIP packages selected.");const map=roots[info.kind],unknown=records.filter(r=>!(r.name in map));if(unknown.length){log(`[!] ${unknown.length} unknown package(s) will be preserved at root:`);unknown.forEach(r=>log(`    - ${r.name}`));}

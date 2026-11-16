@@ -3,6 +3,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from update_android_cache import refresh_android
+from update_android_releases import refresh_releases
 
 root = Path("api/versions")
 tmp = root / ".tmp"
@@ -106,6 +107,15 @@ for binary, (platform, is_studio) in binary_meta.items():
         if len(deduped) >= 100:
             break
     history[binary] = deduped
+
+android = refresh_releases(root)
+if android:
+    def android_entry(r):
+        return {"version": r["version"], "versionCode": r["versionCode"], "date": r["publishedAt"], "source": "android-runner"}
+    current["AndroidPlayer"] = android_entry(android[0])
+    previous["AndroidPlayer"] = next((android_entry(r) for r in android[1:] if r["version"] != android[0]["version"]), None)
+    future["AndroidPlayer"] = None
+    history["AndroidPlayer"] = [{**android_entry(r), "observedAt": r["publishedAt"]} for r in android]
 
 normalized = {
     "schema": 1,

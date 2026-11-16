@@ -1,4 +1,4 @@
-const CACHE_NAME = "rdd-ui-v4";
+const CACHE_NAME = "rdd-ui-v5";
 const UI_ASSETS = [
   "./",
   "./index.html",

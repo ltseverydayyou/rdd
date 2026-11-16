@@ -236,3 +236,7 @@ a[download] { position: absolute; left: -9999px; opacity: 0; pointer-events: non
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+.rdd-apk-row { grid-template-columns: minmax(0,1fr) auto auto; }
+.rdd-apk-row a { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+@media (max-width: 480px) { .rdd-apk-row { grid-template-columns: minmax(0,1fr) auto; } .rdd-apk-row button { grid-column: 1 / -1; justify-self: start; } }
