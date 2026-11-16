@@ -1,4 +1,4 @@
-const CACHE_NAME = "rdd-ui-v3";
+const CACHE_NAME = "rdd-ui-v4";
 const UI_ASSETS = [
   "./",
   "./index.html",
@@ -29,7 +29,7 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.includes("/api/versions/")) {
+  if (url.pathname.includes("/versions/")) {
     event.respondWith(fetch(request).catch(() => caches.match(request)));
     return;
   }

@@ -53,6 +53,7 @@ refresh-versions:
     - mkdir -p public/api
     - cp -R src/. public/
     - cp -R api/. public/api/
+    - cp -R api/versions public/versions
     - test -s public/index.html
   pages: true
   artifacts:
@@ -68,6 +69,7 @@ deploy-pages:
     - mkdir -p public/api
     - cp -R src/. public/
     - cp -R api/. public/api/
+    - cp -R api/versions public/versions
     - test -s public/index.html
   pages: true
   rules:

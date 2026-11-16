@@ -4,7 +4,7 @@
   window.__RDD_ENHANCED__ = true;
 
   const CDN = "https://setup-aws.rbxcdn.com";
-  const CACHE_URL = "api/versions/index.json";
+  const CACHE_URLS = ["versions/index.json", "api/versions/index.json"];
   const DEFAULT_WORKERS = 4;
   const MAX_WORKERS = 8;
   const RETRIES = 2;
@@ -207,8 +207,18 @@
 
   async function loadCache() {
     if (cache) return cache;
-    const r = await fetch(CACHE_URL, { cache: "no-store" }); if (!r.ok) throw new Error(`version cache HTTP ${r.status}`);
-    cache = await r.json(); return cache;
+    let last;
+    for (const url of CACHE_URLS) {
+      try {
+        const r = await fetch(url, { cache: "no-store" });
+        if (!r.ok) throw new Error(`version cache HTTP ${r.status}`);
+        const data = await r.json();
+        if (!data || data.schema !== 1 || !data.current) throw new Error("Invalid version cache");
+        cache = data;
+        return cache;
+      } catch (e) { last = e; }
+    }
+    throw last;
   }
   function cachedVersion(c, mode, type) {
     const info = types[type]; if (!c || !info) return null;
