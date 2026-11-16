@@ -106,11 +106,11 @@
     if (!qa('option[value="MacPlayerArm64"]', binary).length) {
       binary.add(new Option("Mac Player — ARM64", "MacPlayerArm64"));
       binary.add(new Option("Mac Studio — ARM64", "MacStudioArm64"));
-      const labels = { WindowsPlayer:"Windows Player", WindowsStudio64:"Windows Studio 64-bit", MacPlayer:"Mac Player — Intel", MacStudio:"Mac Studio — Intel" };
-      qa("option", binary).forEach(o => { if (labels[o.value]) o.textContent = labels[o.value]; });
     }
+    const labels = { WindowsPlayer:"Windows Player", WindowsStudio64:"Windows Studio 64-bit", MacPlayer:"Mac Player - Intel", MacStudio:"Mac Studio - Intel" };
+    qa("option", binary).forEach(o => { if (labels[o.value]) o.textContent = labels[o.value]; });
 
-    if (!qa('option[value="AndroidPlayer"]', binary).length) binary.add(new Option("Android Player | APK", "AndroidPlayer"));
+    if (!qa('option[value="AndroidPlayer"]', binary).length) binary.add(new Option("Android Player (APK)", "AndroidPlayer"));
 
     const grid = q(".field-grid", form);
     const versionField = form.version.closest(".field");
@@ -345,7 +345,7 @@
 
   async function fillVersionInfo() {
     try {
-      const c = await loadCache(), type = form.binaryType.value, mode = $("rddVersionMode").value, hint = $("rddVersionHint");
+      const type = form.binaryType.value, mode = $("rddVersionMode").value, hint = $("rddVersionHint");
       if (type === "AndroidPlayer") {
         const rows = await loadAndroid();
         if (form.binaryType.value !== type) return;
@@ -356,6 +356,8 @@
         if (old && qa("option",h).some(o=>o.value===old)) h.value=old;
         updateSummary(); return;
       }
+      const c = await loadCache();
+      if (form.binaryType.value !== type) return;
       const current = cachedVersion(c,"latest",type), prev = cachedVersion(c,"previous",type), future = cachedVersion(c,"future",type);
       hint.textContent = mode === "latest" ? (current ? `Latest: ${current}` : "Resolved at download time") : mode === "previous" ? (prev ? `Previous: ${prev}` : "No previous cached") : mode === "future" ? (future ? `Future: ${future}` : "No future cached") : mode === "custom" ? "Paste a hash, ClientSettings JSON, or deployment URL" : "Choose an observed version below";
       const h = $("rddHistoryVersion"), arr = (c.history && c.history[types[type].source]) || [], old = h.value; h.innerHTML = "";
@@ -450,7 +452,7 @@
   async function boot() {
     enhanceUi();
     if (!form) return;
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("service-worker.js").catch(()=>{});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("service-worker.js", {updateViaCache:"none"}).then(reg => reg.update()).catch(()=>{});
     await fillVersionInfo();
     const p=new URLSearchParams(location.search);if(p.has("binaryType")){
       if(types[p.get("binaryType")])form.binaryType.value=p.get("binaryType");if(p.get("channel"))form.channel.value=p.get("channel");if(p.get("version"))form.version.value=p.get("version");$("rddVersionMode").value=p.get("versionMode")||(p.get("version")?"custom":"latest");if(p.get("packagePreset"))$("rddPackagePreset").value=p.get("packagePreset");if(p.get("parallelism"))$("rddWorkers").value=p.get("parallelism");if(p.has("verifyPackages"))$("rddVerify").checked=p.get("verifyPackages")!=="false";syncMode();updateSummary();
