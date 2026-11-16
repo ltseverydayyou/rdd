@@ -110,7 +110,7 @@
       qa("option", binary).forEach(o => { if (labels[o.value]) o.textContent = labels[o.value]; });
     }
 
-    if (!qa('option[value="AndroidPlayer"]', binary).length) binary.add(new Option("Android Player ��� APK", "AndroidPlayer"));
+    if (!qa('option[value="AndroidPlayer"]', binary).length) binary.add(new Option("Android Player | APK", "AndroidPlayer"));
 
     const grid = q(".field-grid", form);
     const versionField = form.version.closest(".field");
@@ -278,9 +278,9 @@
     const box = $("rddAndroid"), list = $("rddAndroidFiles"), abi = $("rddAbi").value;
     const manifest = release.manifest || {}, assets = release.assets || [];
     $("rddManifest").hidden = true; box.hidden = false; list.replaceChildren();
-    $("rddAndroidMeta").textContent = `Roblox Android ${release.version} ��� version code ${release.versionCode} ��� ${manifest.package || "com.roblox.client"}` +
-      (manifest.minSdk ? ` ��� min SDK ${manifest.minSdk}` : "") + (manifest.targetSdk ? ` ��� target SDK ${manifest.targetSdk}` : "") +
-      (release.publishedAt ? ` ��� ${new Date(release.publishedAt).toLocaleDateString()}` : "");
+    $("rddAndroidMeta").textContent = `Roblox Android ${release.version} | version code ${release.versionCode} | ${manifest.package || "com.roblox.client"}` +
+      (manifest.minSdk ? ` | min SDK ${manifest.minSdk}` : "") + (manifest.targetSdk ? ` | target SDK ${manifest.targetSdk}` : "") +
+      (release.publishedAt ? ` | ${new Date(release.publishedAt).toLocaleDateString()}` : "");
     function linkRow(name, detail, href, hash) {
       const row = document.createElement("div"); row.className = "rdd-package rdd-apk-row";
       const a = document.createElement("a"); a.textContent = name; a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.className = "btn-ghost";
@@ -313,7 +313,7 @@
       if (!manifest) throw new Error("AndroidManifest.xml not found.");
       const raw = await manifest.async("uint8array");
       if (input.files?.[0] !== file) return;
-      info.textContent = `${entries.length} archive files ��� Manifest: ${fmt(raw.byteLength)} ��� Binary Android XML (AXML)`;
+      info.textContent = `${entries.length} archive files | Manifest: ${fmt(raw.byteLength)} | Binary Android XML (AXML)`;
       button.hidden = false;
       button.onclick = () => {
         const url = URL.createObjectURL(new Blob([raw], {type:"application/octet-stream"}));
@@ -328,7 +328,7 @@
     const release = await resolveAndroid(cfg);
     renderAndroid(release);
     showStatus("done","APK links ready"); progress(100,"Choose APK files below");
-    log(`[+] Android ${release.version} (version code ${release.versionCode}) ��� APK links ready`);
+    log(`[+] Android ${release.version} (version code ${release.versionCode}) | APK links ready`);
   }
 
   async function resolveVersion(cfg) {
