@@ -34,7 +34,6 @@ refresh-versions:
       fetch_optional "https://weao.xyz/api/versions/current" "api/versions/current.json" -H "User-Agent: WEAO-3PService"
       fetch_optional "https://weao.xyz/api/versions/future" "api/versions/future.json" -H "User-Agent: WEAO-3PService"
       fetch_optional "https://weao.xyz/api/versions/past" "api/versions/past.json" -H "User-Agent: WEAO-3PService"
-      fetch_optional "https://weao.xyz/api/versions/android" "api/versions/android.json" -H "User-Agent: WEAO-3PService"
       for bin in WindowsPlayer WindowsStudio64 MacPlayer MacStudio; do
         fetch_optional "https://clientsettingscdn.roblox.com/v2/client-version/$bin" "api/versions/.tmp/$bin.json"
       done

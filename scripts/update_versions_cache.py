@@ -2,6 +2,7 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
+from update_android_cache import refresh_android
 
 root = Path("api/versions")
 tmp = root / ".tmp"
@@ -18,6 +19,7 @@ def valid_version(value):
     return isinstance(value, str) and bool(version_pattern.fullmatch(value))
 
 weao_current = load(root / "current.json")
+refresh_android(root, weao_current)
 weao_future = load(root / "future.json")
 weao_past = load(root / "past.json")
 existing_history = load(root / "history.json", {})
