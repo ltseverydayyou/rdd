@@ -1,0 +1,74 @@
+name: Refresh RDD version cache
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
+      timezone: "UTC"
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: scheduled-pages
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refresh files
+        working-directory: source
+        run: |
+          cp -R ../site/api/versions/. api/versions/
+          mkdir -p api/versions/.tmp
+          fetch() {
+            if curl --connect-timeout 10 --max-time 40 --retry 2 -fsSL -A "WEAO-3PService" "$1" -o "$2.new" && jq -e 'type == "object" or type == "array"' "$2.new" >/dev/null; then
+              mv "$2.new" "$2"
+            else
+              rm -f "$2.new"
+              echo "Keeping the previous value for $2"
+            fi
+          }
+          for name in current future past; do
+            fetch "https://weao.xyz/api/versions/$name" "api/versions/$name.json"
+          done
+          for bin in WindowsPlayer WindowsStudio64 MacPlayer MacStudio; do
+            fetch "https://clientsettingscdn.roblox.com/v2/client-version/$bin" "api/versions/.tmp/$bin.json"
+          done
+          python scripts/update_versions_cache.py
+          rm -rf api/versions/.tmp
+          jq -e '.current and .history' api/versions/index.json >/dev/null
+          cp -R api/versions/. ../site/api/versions/
+          cp -R api/versions/. ../site/versions/
+      - name: Publish changes
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s index.html
+          jq -e '.publisher == "termux-github"' _pages-deployment.json >/dev/null
+          git add -A -- .
+          if git diff --cached --quiet; then
+            echo "Published files are current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh RDD version cache"
+          git push origin HEAD:refs/heads/gh-pages
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
