@@ -58,7 +58,7 @@ You can still use `blobDir` to override the deployment path manually when needed
 
 ## Version cache
 
-`.gitlab-ci.yml` refreshes `api/versions/` on a schedule. Current versions prefer Roblox's ClientSettings endpoint; WEAO version data is used for previous/future tracking and as a fallback. The workflow also maintains a rolling local history so observed versions remain selectable later. Android release metadata is refreshed separately via [android-runner](https://api.github.com/repos/Roblox-DeployHistory-Updates/android-runner/releases/latest), with Uptodown, WEAO current data, and the last valid local cache as fallbacks. The newest validated Android version is stored in `api/versions/android.json` and reflected in `current.json`. These are third-party release observations, not an official Roblox CDN version endpoint.
+`.github/workflows/refresh-versions.yml` refreshes `api/versions/` on a schedule. Current versions prefer Roblox's ClientSettings endpoint; WEAO version data is used for previous/future tracking and as a fallback. The workflow also maintains a rolling local history so observed versions remain selectable later. Android release metadata is refreshed separately via [android-runner](https://api.github.com/repos/Roblox-DeployHistory-Updates/android-runner/releases/latest), with Uptodown, WEAO current data, and the last valid local cache as fallbacks. The newest validated Android version is stored in `api/versions/android.json` and reflected in `current.json`. These are third-party release observations, not an official Roblox CDN version endpoint.
 
 ## Android APK releases
 
